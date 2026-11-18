@@ -273,7 +273,7 @@ def analyze(root):
             if side == hour_side:
                 skips["SAME_AS_1H"] += 1
                 continue
-            if conditions["volatilityBp"] > 4.16:
+            if conditions["volatilityBp"] > 8.0:
                 skips["HIGH_VOLATILITY"] += 1
                 continue
             ask = up if side == "Up" else down
@@ -332,7 +332,7 @@ def pct(value):
 def write_report(root, report):
     lines = ["# BTC 15 分钟反 1 小时策略：>75¢ 加注到 $2 回测", "",
              f"样本：2025-11-02 至 2026-11-02 UTC；半年子样本自 2026-05-02 起。已结算 15 分钟市场 {report['sample']['resolved15m']} 轮，"
-             f"形成下注 {report['sample']['bets']} 注。规则为第 150 秒买 15 分钟热门，仅当其与 1 小时热门相反，且 60 分钟波动率 ≤4.16 bp/分钟。", "",
+             f"形成下注 {report['sample']['bets']} 注。规则为第 150 秒买 15 分钟热门，仅当其与 1 小时热门相反，且 60 分钟波动率 ≤8 bp/分钟。", "",
              "收益已扣各市场实际 Polymarket taker 费和 Future 1%。动态仓位仅在实际成交价严格 >$0.75 时投入 $2，其余投入 $1。", ""]
     for period, title in (("year", "一年跨度"), ("half", "半年子样本")):
         lines += [f"## {title}", "", "口径 | 注数 | 胜率 | 总投入 | 每注投入加权收益 | 累计盈亏 | 最大回撤 | 最长连败",

@@ -32,7 +32,7 @@ def hour_quote(at, up=40, down=61, start=S):
 
 def conditions15(volatility=3.0, start=S):
     return {"source": "binance_btcusdt_1m", "periodStart": start, "lastCandleOpen": start + 60, "observedAt": start + 121,
-            "volatilityBp": volatility, "volatilityMaxBp": 4.16, "trend15Bp": -6.5, "trend60Bp": 12.0, "takerFlow": -0.1}
+            "volatilityBp": volatility, "volatilityMaxBp": 8.0, "trend15Bp": -6.5, "trend60Bp": 12.0, "takerFlow": -0.1}
 
 
 def source15(at, hour=True, conditions=..., **hour_changes):
@@ -160,12 +160,12 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         self.assertEqual({}, self.bridge.preparations)
 
     def test_a_high_volatility_round_is_skipped_for_good_even_against_the_1h_favorite(self):
-        status = self.at(151, conditions=conditions15(4.5))
+        status = self.at(151, conditions=conditions15(9.5))
         self.assertEqual({}, self.bridge.preparations)
         self.assertEqual(["HIGH_VOLATILITY"], status["preparation"]["reasons"])
         [decision] = self.decisions()
         self.assertEqual(("SKIP_HIGH_VOLATILITY", "Down"), (decision["decision"], decision["hourSide"]))
-        self.assertEqual((4.5, 4.16, -6.5, 12.0, -0.1, S + 121), tuple(decision["conditions"][key] for key in (
+        self.assertEqual((9.5, 8.0, -6.5, 12.0, -0.1, S + 121), tuple(decision["conditions"][key] for key in (
             "volatilityBp", "volatilityMaxBp", "trend15Bp", "trend60Bp", "takerFlow", "observedAt")))
         self.at(155, conditions=conditions15(2.0))
         self.assertEqual({}, self.bridge.preparations, "calmer data later in the window does not reopen the round")
@@ -175,7 +175,7 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         self.assertEqual("SKIP_HIGH_VOLATILITY", restarted.decisions[("15m", S)])
 
     def test_volatility_at_the_threshold_is_bought_and_the_1h_rule_is_checked_first(self):
-        self.at(151, conditions=conditions15(4.16))
+        self.at(151, conditions=conditions15(8.0))
         self.assertEqual("PREPARE", self.decisions()[0]["decision"])
         self.assertIn(f"future-btc15m-prepare:{S}", self.bridge.preparations)
         other = FutureBridge(self.dir / "other", lambda: self.source, lambda: self.clock)

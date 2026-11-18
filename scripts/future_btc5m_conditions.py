@@ -1,9 +1,10 @@
 """BTC conditions for the 15m decision, from Binance BTCUSDT 1m candles.
 
-Rule R1 (/Users/henry/projects/binance/scripts/evaluate-15m-condition-rules.mjs, 2026-10-22): skip a
-15m round when the 60-minute volatility is above 4.16 bp per minute, the training-period upper
-tercile. It improved per-bet results in training, validation and live trades, for the counter-1h
-bets and for every 15m favorite. Volatility is the sample standard deviation of ln(close / open)
+Rule R1: skip a 15m round when the 60-minute volatility is above 8 bp per minute. Originally 4.16
+bp/min (the training-period upper tercile, /Users/henry/projects/binance/scripts/evaluate-15m-condition-rules.mjs,
+2026-10-22); raised to 8 on 2026-11-19 after replaying the live decision ledger's blocked signals:
+the 4.16-8 bp/min band won 68-75% (369 blocked counter-1h signals, Binance open/close resolution),
+while bands above 8 bp/min lost. Volatility is the sample standard deviation of ln(close / open)
 over the 60 one-minute candles closed before the decision; the last opens at round start + 60.
 
 trend15Bp, trend60Bp and takerFlow are recorded for observation only (Up-positive, unsigned by side).
@@ -14,7 +15,7 @@ import math
 
 SOURCE = "binance_btcusdt_1m"
 BINANCE_KLINES = "https://data-api.binance.vision/api/v3/klines"
-VOLATILITY_MAX_BP = 4.16
+VOLATILITY_MAX_BP = 8.0
 FIRST_FETCH_OFFSET = 121  # the candle opening at start + 60 has closed
 
 

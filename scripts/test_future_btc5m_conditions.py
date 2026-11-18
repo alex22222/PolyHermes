@@ -44,7 +44,7 @@ class ConditionsTest(unittest.TestCase):
         self.assertEqual(("binance_btcusdt_1m", S, S + 60, S + 121, VOLATILITY_MAX_BP),
                          (value["source"], value["periodStart"], value["lastCandleOpen"], value["observedAt"],
                           value["volatilityMaxBp"]))
-        self.assertEqual(4.16, VOLATILITY_MAX_BP)
+        self.assertEqual(8.0, VOLATILITY_MAX_BP)
 
     def test_missing_unclosed_or_invalid_candles_are_rejected(self):
         for rows, error, label in [
