@@ -50,7 +50,7 @@
 | 5 分钟 | `btc-updown-5m-{periodStartUnix}` | 300 秒 |
 | 15 分钟 | `btc-updown-15m-{periodStartUnix}` | 900 秒 |
 | 4 小时 | `btc-updown-4h-{periodStartUnix}` | 14400 秒，按 UTC 0/4/8/12/16/20 点对齐 |
-| 1 小时 | `bitcoin-up-or-down-{month}-{day}-{year}-{h}{am\|pm}-et` | 按美东整点，例如 `bitcoin-up-or-down-october-10-2026-11am-et` |
+| 1 小时 | `btc-updown-1h-{periodStartUnix}` | 3600 秒，整点对齐。2026-11-17 6pm ET 之后 Polymarket 停用旧命名 `bitcoin-up-or-down-{month}-{day}-{year}-{h}{am\|pm}-et`，迁移到 epoch 命名 |
 
 - Gamma 支持一次传多个 `slug` 参数批量查询，例如 `/events?slug=a&slug=b`。
 - 1 小时盘 Gamma 返回的 `startDate` 是挂牌时间，一般提前约 2 天。真正的周期起点要看 `markets[0].eventStartTime`。

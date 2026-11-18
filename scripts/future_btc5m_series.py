@@ -101,11 +101,12 @@ def market_url_round(url):
 
 
 def hourly_slug(start):
-    """Polymarket's ET-hour slug, e.g. bitcoin-up-or-down-october-15-2026-12pm-et."""
-    moment = datetime.fromtimestamp(start, ZoneInfo("America/New_York"))
-    hour = moment.hour % 12 or 12
-    return (f"bitcoin-up-or-down-{moment.strftime('%B').lower()}-{moment.day}-{moment.year}-"
-            f"{hour}{'am' if moment.hour < 12 else 'pm'}-et")
+    """Polymarket's epoch-second hourly slug, e.g. btc-updown-1h-1795003200.
+
+    The ET-name scheme (bitcoin-up-or-down-november-17-2026-6pm-et) was retired by
+    Polymarket after the 2026-11-17 6pm ET round; hourly markets since use this form.
+    """
+    return f"btc-updown-1h-{start}"
 
 
 def is_et_weekend(timestamp):

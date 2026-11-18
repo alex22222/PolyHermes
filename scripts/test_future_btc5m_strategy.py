@@ -63,12 +63,10 @@ class SeriesTest(unittest.TestCase):
                     f"https://future.news.evil/event/btc-updown-15m-{S}", f"https://future.news/event/btc-updown-1h-{S}"):
             self.assertIsNone(market_url_round(url), url)
 
-    def test_hourly_slug_follows_polymarket_et_naming(self):
+    def test_hourly_slug_is_the_epoch_second_market_slug(self):
         noon = int(datetime(2026, 10, 15, 16, tzinfo=timezone.utc).timestamp())
-        self.assertEqual("bitcoin-up-or-down-october-15-2026-12pm-et", hourly_slug(noon))
-        self.assertEqual("bitcoin-up-or-down-october-16-2026-12am-et", hourly_slug(noon + 12 * 3600))
-        self.assertEqual("bitcoin-up-or-down-october-15-2026-8pm-et", hourly_slug(noon + 8 * 3600))
-        self.assertEqual("bitcoin-up-or-down-october-15-2026-9am-et", hourly_slug(noon - 3 * 3600))
+        self.assertEqual(f"btc-updown-1h-{noon}", hourly_slug(noon))
+        self.assertEqual(f"btc-updown-1h-{noon + 3600}", hourly_slug(noon + 3600))
 
 
 class FifteenMinuteBridgeTest(unittest.TestCase):
