@@ -1034,7 +1034,21 @@ async def run(args):
     feed = ChainlinkFeed()
     assistant = Assistant(args.state_dir, lambda: feed.quote, observe_only=args.once)
 
-    feed_task = asyncio.create_task(feed.run(single_attempt=args.once))
+    feed_task = None
+    if args.once:
+        feed_task = asyncio.create_task(feed.run(single_attempt=True))
+    else:
+        # The quote goes stale after 5 s, but the main loop runs slow synchronous
+        # reads (e.g. resolve_paper) that can block it for longer. Give the feed
+        # its own event loop so those reads can never starve the websocket.
+        def feed_main():
+            while True:
+                try:
+                    asyncio.run(feed.run())
+                except Exception:
+                    time.sleep(2)
+
+        threading.Thread(target=feed_main, daemon=True).start()
     server = None
     runtime_server = None
     try:
@@ -1090,8 +1104,9 @@ async def run(args):
                     pass  # transient network or ledger trouble; retried on the next tick
             await asyncio.sleep(0.5)
     finally:
-        feed_task.cancel()
-        await asyncio.gather(feed_task, return_exceptions=True)
+        if feed_task is not None:
+            feed_task.cancel()
+            await asyncio.gather(feed_task, return_exceptions=True)
         if runtime_server:
             runtime_server.close()
             await runtime_server.wait_closed()
