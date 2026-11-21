@@ -287,8 +287,12 @@ class ChainlinkFeed:
                 try:
                     price = positive_number(point["value"])
                     timestamp = float(point["timestamp"]) / 1000
-                    if math.isfinite(timestamp) and 0 <= received_at - timestamp <= 5:
-                        candidates.append({"price": price, "observed_at": timestamp, "received_at": received_at})
+                    # Live delivery over the websocket is itself the freshness proof; the payload
+                    # timestamp only orders quotes. Tolerate a skewed local clock putting the stamp
+                    # slightly in the future, but never claim the price is newer than its arrival.
+                    if math.isfinite(timestamp) and -120 <= received_at - timestamp <= 5:
+                        observed = min(timestamp, received_at)
+                        candidates.append({"price": price, "observed_at": observed, "received_at": received_at})
                 except (KeyError, TypeError, ValueError):
                     continue
             if not candidates:
