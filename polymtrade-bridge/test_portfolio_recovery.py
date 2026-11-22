@@ -68,6 +68,7 @@ def test_long_retry_after_still_blocks_beyond_recovery_hour(tmp_path):
 
 async def test_navigation_is_slower_during_recent_429_recovery(tmp_path, monkeypatch):
     monkeypatch.setenv("BROWSER_PROFILE_DIR", str(tmp_path))
+    monkeypatch.setenv("BRIDGE_NAVIGATION_JITTER_ENABLED", "false")
     executor = PolymtradeExecutor()
     with patch("upstream_cooldown.time.time", return_value=1000):
         executor._upstream_cooldown.record("https://polym.trade/portfolio", 429)

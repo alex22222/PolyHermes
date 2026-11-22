@@ -769,6 +769,21 @@ class PolymtradeExecutor:
         try:
             with self._page_scope(page):
                 result = await self._fetch_portfolio_positions_on_active_page()
+            if result.get("portfolio_page_closed"):
+                logger.warning("Portfolio page closed during scrape; recreating it immediately")
+                try:
+                    await page.close()
+                except Exception as close_error:
+                    logger.debug(f"Could not close crashed portfolio page: {close_error}")
+                if page is self.portfolio_page:
+                    self.portfolio_page = None
+                fresh_page = await self._ensure_portfolio_page()
+                if not fresh_page:
+                    return self._defer_portfolio_read(result)
+                with self._page_scope(fresh_page):
+                    result = await self._fetch_portfolio_positions_on_active_page()
+                if result.get("portfolio_page_closed"):
+                    result = self._defer_portfolio_read(result)
             if result.get("error") or result.get("portfolio_complete") is not False:
                 self._cache_portfolio_snapshot(result)
                 return result
@@ -1043,8 +1058,16 @@ class PolymtradeExecutor:
                 retry_at=e.retry_at,
             )
         except Exception as e:
-            logger.exception(f"Failed to fetch portfolio positions: {e}")
             self._record_portfolio_render_result(False)
+            if "target page, context or browser has been closed" in str(e).lower():
+                logger.warning("Portfolio browser target closed during scrape: %s", e)
+                return {
+                    "error": str(e),
+                    "positions": [],
+                    "portfolio_complete": False,
+                    "portfolio_page_closed": True,
+                }
+            logger.exception(f"Failed to fetch portfolio positions: {e}")
             return self._defer_portfolio_read({"error": str(e), "positions": []})
 
     async def _select_portfolio_positions(self) -> None:

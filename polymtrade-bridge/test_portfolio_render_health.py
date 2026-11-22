@@ -1,4 +1,5 @@
 import asyncio
+import unittest
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -104,3 +105,65 @@ def test_cached_wallet_address_does_not_navigate_portfolio_page():
     executor._cached_wallet_at = int(__import__("time").time() * 1000)
 
     assert asyncio.run(executor.get_wallet_address()) == "0xabc"
+
+
+class PortfolioPageRecoveryTests(unittest.TestCase):
+    def test_closed_target_is_marked_for_immediate_page_recreation(self):
+        executor = _live_executor()
+        executor._goto_with_retry = AsyncMock(
+            side_effect=RuntimeError("Page.wait_for_selector: Target page, context or browser has been closed")
+        )
+
+        result = asyncio.run(executor._fetch_portfolio_positions_on_active_page())
+
+        self.assertTrue(result["portfolio_page_closed"])
+        self.assertFalse(result["portfolio_complete"])
+        self.assertIsNone(executor._portfolio_access_error)
+
+    def test_closed_page_is_recreated_and_scraped_immediately(self):
+        executor = _live_executor()
+        closed_page = SimpleNamespace(is_closed=lambda: True, close=AsyncMock())
+        fresh_page = SimpleNamespace(is_closed=lambda: False, close=AsyncMock())
+        executor.portfolio_page = closed_page
+        executor._ensure_portfolio_page = AsyncMock(side_effect=[closed_page, fresh_page])
+        executor._fetch_portfolio_positions_on_active_page = AsyncMock(side_effect=[
+            {
+                "error": "Target page, context or browser has been closed",
+                "positions": [],
+                "portfolio_complete": False,
+                "portfolio_page_closed": True,
+            },
+            {"positions": [{"marketTitle": "Recovered"}], "portfolio_complete": True},
+        ])
+        executor._schedule_portfolio_page_idle_close = lambda: None
+
+        result = asyncio.run(executor.fetch_portfolio_positions(force_refresh=True))
+
+        self.assertTrue(result["portfolio_complete"])
+        self.assertEqual("Recovered", result["positions"][0]["marketTitle"])
+        self.assertEqual(2, executor._ensure_portfolio_page.await_count)
+        closed_page.close.assert_awaited_once()
+        self.assertIsNone(executor._portfolio_access_error)
+
+    def test_two_closed_pages_enter_the_normal_deferred_protection(self):
+        executor = _live_executor()
+        closed_page = SimpleNamespace(is_closed=lambda: True, close=AsyncMock())
+        executor.portfolio_page = closed_page
+        executor._ensure_portfolio_page = AsyncMock(return_value=closed_page)
+        executor._fetch_portfolio_positions_on_active_page = AsyncMock(return_value={
+            "error": "Target page, context or browser has been closed",
+            "positions": [],
+            "portfolio_complete": False,
+            "portfolio_page_closed": True,
+        })
+        executor._schedule_portfolio_page_idle_close = lambda: None
+
+        result = asyncio.run(executor.fetch_portfolio_positions(force_refresh=True))
+
+        self.assertFalse(result["portfolio_complete"])
+        self.assertIsNotNone(executor._portfolio_access_error)
+        self.assertEqual(2, executor._fetch_portfolio_positions_on_active_page.await_count)
+
+
+if __name__ == "__main__":
+    unittest.main()
