@@ -7,7 +7,13 @@ the 4.16-8 bp/min band won 68-75% (369 blocked counter-1h signals, Binance open/
 while bands above 8 bp/min lost. Volatility is the sample standard deviation of ln(close / open)
 over the 60 one-minute candles closed before the decision; the last opens at round start + 60.
 
-trend15Bp, trend60Bp and takerFlow are recorded for observation only (Up-positive, unsigned by side).
+trend15Bp and takerFlow are recorded for observation only (Up-positive, unsigned by side);
+trend60Bp also drives rule G2 below.
+
+Rule G2 (live since 2026-11-26, enforced in future_btc5m_bridge): a 15m round is skipped when
+|trend60Bp| falls in the 5-15bp chop band — only very flat (<5bp) or trending (>=15bp) rounds
+trade. Thresholds live in future_btc5m_paper_regime (G2_BLOCK_LO_BP, MIN_TREND60_BP), which
+shadowed the rule from 2026-11-10 before it went live.
 """
 
 import math

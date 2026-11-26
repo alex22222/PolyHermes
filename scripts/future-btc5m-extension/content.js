@@ -956,6 +956,7 @@
     SAME_AS_1H_FAVORITE: ['策略过滤', '15 分钟热门方向与 1 小时热门方向相同，本轮跳过'],
     HOUR_QUOTE_UNAVAILABLE: ['行情异常', '1 小时盘口不可用，无法判断方向'],
     HIGH_VOLATILITY: ['策略过滤', 'BTC 过去 60 分钟波动过大（高于 4.16 基点/分钟），本轮跳过'],
+    MID_TREND60: ['策略过滤', 'BTC 过去 60 分钟趋势处于 5–15 基点震荡带（G2 规则），本轮跳过'],
     BTC_VOLATILITY_UNAVAILABLE: ['行情异常', 'BTC 波动数据不可用，无法判断是否跳过'],
     FOUR_HOUR_SIDE_MISMATCH: ['策略过滤', '4 小时页面热门方向与模型方向不一致，本轮不买'],
     DECISION_LEDGER_INVALID: ['本地异常', '策略决策账本无法读取'],
@@ -1064,8 +1065,9 @@
         '本地准备服务未连接或状态已过期；无法确认本轮操作'];
     } else if (value.reasons?.includes('STOP_FILE_PRESENT')) outcome = ['未点击 · 已停止', '助手已停止'];
     else if (!value.enabled) outcome = ['未点击 · 自动功能关闭', '在 PolyHermes 开启“自动准备票据”后才会自动买入'];
-    else if (value.reasons?.includes('SAME_AS_1H_FAVORITE') || value.reasons?.includes('HIGH_VOLATILITY')) {
-      const reason = value.reasons.includes('SAME_AS_1H_FAVORITE') ? 'SAME_AS_1H_FAVORITE' : 'HIGH_VOLATILITY';
+    else if (value.reasons?.includes('SAME_AS_1H_FAVORITE') || value.reasons?.includes('HIGH_VOLATILITY') ||
+             value.reasons?.includes('MID_TREND60')) {
+      const reason = ['SAME_AS_1H_FAVORITE', 'HIGH_VOLATILITY', 'MID_TREND60'].find((code) => value.reasons.includes(code));
       outcome = ['未点击 · 策略过滤', outcomeReason(reason)[1]];
     } else if (elapsed >= last80) {
       // Only observations made inside this round's entry window can explain a missed entry.
@@ -1265,6 +1267,7 @@
         PREFLIGHT_LEDGER_WRITE_FAILED: '预检账本写入失败（PREFLIGHT_LEDGER_WRITE_FAILED）',
         SAME_AS_1H_FAVORITE: '15 分钟热门方向与 1 小时相同，本轮跳过', HOUR_QUOTE_UNAVAILABLE: '1 小时盘口不可用',
         HIGH_VOLATILITY: 'BTC 过去 60 分钟波动过大，本轮跳过', BTC_VOLATILITY_UNAVAILABLE: 'BTC 波动数据不可用',
+        MID_TREND60: 'BTC 过去 60 分钟趋势处于 5–15 基点震荡带（G2 规则），本轮跳过',
         FOUR_HOUR_SIDE_MISMATCH: '4 小时页面热门方向与模型方向不一致'};
       const blockers = ticketBlockers(document, location.href, now);
       const codes = [...new Set([...(Array.isArray(value.reasons) ? value.reasons.filter((reason) => typeof reason === 'string') : []),

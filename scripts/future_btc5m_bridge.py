@@ -12,7 +12,8 @@ from pathlib import Path
 
 from future_btc5m_conditions import SOURCE as CONDITIONS_SOURCE, VOLATILITY_MAX_BP
 from future_btc5m_fourhour import SOURCE as FOUR_HOUR_SOURCE, evaluate as evaluate_four_hour
-from future_btc5m_paper_regime import record as record_paper, summary as paper_summary, listing as paper_listing
+from future_btc5m_paper_regime import (G2_BLOCK_LO_BP, MIN_TREND60_BP, record as record_paper,
+                                       summary as paper_summary, listing as paper_listing)
 from future_btc5m_series import (CHECKPOINT_WINDOW, DEFAULT_STRATEGY, HOUR, SERIES, STRATEGIES, STRATEGY_SERIES,
                                  checkpoint_window, entry_bounds, is_et_weekend, market_url_round,
                                  preparation_id, round_start_of, series_of_preparation_id, slug_for)
@@ -21,7 +22,8 @@ from future_btc5m_series import (CHECKPOINT_WINDOW, DEFAULT_STRATEGY, HOUR, SERI
 BRIDGE_ID = "future-btc5m"
 OPEN_PRICE_SOURCE = "polymarket_crypto_price_fiveminute_twap60_openPrice"
 # A 15m round skipped by its once-per-round decision, and the reason shown for it.
-SKIP_REASONS = {"SKIP_SAME_AS_1H": "SAME_AS_1H_FAVORITE", "SKIP_HIGH_VOLATILITY": "HIGH_VOLATILITY"}
+SKIP_REASONS = {"SKIP_SAME_AS_1H": "SAME_AS_1H_FAVORITE", "SKIP_HIGH_VOLATILITY": "HIGH_VOLATILITY",
+                "SKIP_MID_TREND60": "MID_TREND60"}
 FILL_FIELDS = ("submittedAt", "filledAt", "platformOrderId", "filledQuantity", "avgFilledPrice", "feeUsd")
 PREFLIGHT_FIELDS = {"schemaVersion", "marketUrl", "pagePeriodStart", "checkedAt", "navigation",
                     "ticketStatus", "amountUsd", "selectedSide", "buyButtonEnabled"}
@@ -402,8 +404,12 @@ class FutureBridge:
         hour_side = self._hour_side(source, now)
         conditions = self._conditions(source, now)
         # Rule R1: a high-volatility round is skipped even when it is opposite the 1h favorite.
+        # Rule G2 (live since 2026-11-26; shadowed since 2026-11-10): the 5-15bp trend60 chop
+        # band is skipped — only very flat (<5bp) or trending (>=15bp) rounds are prepared.
         decision = ("SKIP_SAME_AS_1H" if hour_side == side
-                    else "SKIP_HIGH_VOLATILITY" if conditions["volatilityBp"] > VOLATILITY_MAX_BP else "PREPARE")
+                    else "SKIP_HIGH_VOLATILITY" if conditions["volatilityBp"] > VOLATILITY_MAX_BP
+                    else "SKIP_MID_TREND60" if G2_BLOCK_LO_BP <= abs(conditions["trend60Bp"]) < MIN_TREND60_BP
+                    else "PREPARE")
         record = {"strategy": self.strategy, "series": "15m", "periodStart": start, "decidedAt": now,
                   "buttonSide": side, "upQuoteCents": self.browser_report["upQuoteCents"],
                   "downQuoteCents": self.browser_report["downQuoteCents"], "hourStart": quote["periodStart"],

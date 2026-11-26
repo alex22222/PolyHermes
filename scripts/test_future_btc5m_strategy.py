@@ -30,9 +30,9 @@ def hour_quote(at, up=40, down=61, start=S):
             "upAskCents": up, "downAskCents": down, "upBidCents": None, "downBidCents": None, "observedAt": at}
 
 
-def conditions15(volatility=3.0, start=S):
+def conditions15(volatility=3.0, trend60=20.0, start=S):
     return {"source": "binance_btcusdt_1m", "periodStart": start, "lastCandleOpen": start + 60, "observedAt": start + 121,
-            "volatilityBp": volatility, "volatilityMaxBp": 8.0, "trend15Bp": -6.5, "trend60Bp": 12.0, "takerFlow": -0.1}
+            "volatilityBp": volatility, "volatilityMaxBp": 8.0, "trend15Bp": -6.5, "trend60Bp": trend60, "takerFlow": -0.1}
 
 
 def source15(at, hour=True, conditions=..., **hour_changes):
@@ -129,7 +129,7 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         [decision] = self.decisions()
         self.assertEqual(("PREPARE", "Up"), (decision["decision"], decision["buttonSide"]))
         [entry] = [json.loads(line) for line in (self.dir / "paper_regime.jsonl").read_text().splitlines()]
-        self.assertEqual(("PENDING", "Up", 66, False),
+        self.assertEqual(("PENDING", "Up", 66, True),
                          (entry["state"], entry["side"], entry["priceCents"], entry["g1Eligible"]))
         self.assertNotEqual("PENDING", status["preparation"]["state"])
 
@@ -165,7 +165,7 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         self.assertEqual(["HIGH_VOLATILITY"], status["preparation"]["reasons"])
         [decision] = self.decisions()
         self.assertEqual(("SKIP_HIGH_VOLATILITY", "Down"), (decision["decision"], decision["hourSide"]))
-        self.assertEqual((9.5, 8.0, -6.5, 12.0, -0.1, S + 121), tuple(decision["conditions"][key] for key in (
+        self.assertEqual((9.5, 8.0, -6.5, 20.0, -0.1, S + 121), tuple(decision["conditions"][key] for key in (
             "volatilityBp", "volatilityMaxBp", "trend15Bp", "trend60Bp", "takerFlow", "observedAt")))
         self.at(155, conditions=conditions15(2.0))
         self.assertEqual({}, self.bridge.preparations, "calmer data later in the window does not reopen the round")
@@ -173,6 +173,48 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         self.assertEqual(["HIGH_VOLATILITY"], self.bridge.observe()["preparation"]["reasons"])
         restarted = FutureBridge(self.dir, lambda: self.source, lambda: self.clock)
         self.assertEqual("SKIP_HIGH_VOLATILITY", restarted.decisions[("15m", S)])
+
+    def test_a_mid_trend60_round_is_skipped_for_good_even_against_the_1h_favorite(self):
+        status = self.at(151, conditions=conditions15(trend60=12.0))
+        self.assertEqual({}, self.bridge.preparations)
+        self.assertEqual(["MID_TREND60"], status["preparation"]["reasons"])
+        [decision] = self.decisions()
+        self.assertEqual(("SKIP_MID_TREND60", 12.0), (decision["decision"], decision["conditions"]["trend60Bp"]))
+        self.at(155, conditions=conditions15(trend60=20.0))
+        self.assertEqual({}, self.bridge.preparations, "a trend leaving the band later does not reopen the round")
+        self.clock = S + 171
+        self.assertEqual(["MID_TREND60"], self.bridge.observe()["preparation"]["reasons"])
+        restarted = FutureBridge(self.dir, lambda: self.source, lambda: self.clock)
+        self.assertEqual("SKIP_MID_TREND60", restarted.decisions[("15m", S)])
+
+    def test_the_chop_band_edges_and_the_rule_precedence(self):
+        for trend60 in (0.0, 4.99, -4.99, 15.0, -15.0, 30.0):
+            with self.subTest(trend60=trend60):
+                bridge = FutureBridge(self.dir / f"edge{trend60}", lambda: self.source, lambda: self.clock)
+                bridge.set_strategy("btc15m_counter_1h")
+                bridge.control(True)
+                self.clock = S + 151
+                self.source = source15(S + 151, conditions=conditions15(trend60=trend60))
+                bridge.report_preflight(browser15(S + 151))
+                bridge.observe()
+                self.assertIn(f"future-btc15m-prepare:{S}", bridge.preparations)
+        for trend60 in (5.0, -5.0, 14.99, -12.0):
+            with self.subTest(trend60=trend60):
+                bridge = FutureBridge(self.dir / f"band{trend60}", lambda: self.source, lambda: self.clock)
+                bridge.set_strategy("btc15m_counter_1h")
+                bridge.control(True)
+                self.clock = S + 151
+                self.source = source15(S + 151, conditions=conditions15(trend60=trend60))
+                bridge.report_preflight(browser15(S + 151))
+                self.assertEqual(["MID_TREND60"], bridge.observe()["preparation"]["reasons"])
+        bridge = FutureBridge(self.dir / "precedence", lambda: self.source, lambda: self.clock)
+        bridge.set_strategy("btc15m_counter_1h")
+        bridge.control(True)
+        self.clock = S + 151
+        self.source = source15(S + 151, conditions=conditions15(9.5, trend60=12.0))
+        bridge.report_preflight(browser15(S + 151))
+        self.assertEqual(["HIGH_VOLATILITY"], bridge.observe()["preparation"]["reasons"],
+                         "the volatility rule is checked before the trend band")
 
     def test_volatility_at_the_threshold_is_bought_and_the_1h_rule_is_checked_first(self):
         self.at(151, conditions=conditions15(8.0))
