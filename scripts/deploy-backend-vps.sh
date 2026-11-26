@@ -9,6 +9,11 @@ EXECUTE=false
 ALLOW_NEW_MIGRATIONS=false
 VPS_HOST="${VPS_HOST:-root@107.191.42.75}"
 SSH_KEY="${SSH_KEY:-$HOME/.ssh/polymtrade_vultr_ed25519}"
+# Migrated machines authorize their own key (see docs/future-intel-mac-migration.md);
+# fall back to it when the legacy key is absent.
+if [[ ! -f "$SSH_KEY" && -f "$HOME/Library/Application Support/PolyHermesFuture/ssh/id_ed25519" ]]; then
+    SSH_KEY="$HOME/Library/Application Support/PolyHermesFuture/ssh/id_ed25519"
+fi
 APP_CONTAINER="${APP_CONTAINER:-polyhermes}"
 PROD_DIR="${PROD_DIR:-/opt/polyhermes}"
 
