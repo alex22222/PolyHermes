@@ -103,6 +103,9 @@ class FutureBridge:
             pass
         # 15m rounds decided against (or for) the concurrent 1h favorite; one decision per round.
         self.decisions = {}
+        # Blocking reasons seen while a 15m entry window is open without a recorded decision;
+        # flushed to decision_misses.jsonl once the window closes undecided.
+        self.window_reasons = {}
         # 4h rounds with a PREPARE decision: start -> (checkpoint, side). At most one per round;
         # the 4h page takes over only during that checkpoint's 2-minute window.
         self.four_hour = {}
@@ -398,6 +401,34 @@ class FutureBridge:
                 or value["volatilityBp"] < 0):
             return None
         return value
+
+    def _track_decision_window(self, now, reasons):
+        """While a 15m entry window is open without a recorded decision, collect the blocking
+        reasons; if the window closes still undecided, append one decision_misses.jsonl record.
+        Only rounds observed live are tracked, so a restart never back-fills false misses."""
+        if "15m" not in STRATEGY_SERIES[self.strategy]:
+            return
+        start = round_start_of(now, "15m")
+        if ("15m", start) in self.decisions:
+            self.window_reasons.pop(start, None)
+            return
+        first, last = entry_bounds(start, "15m")
+        if first <= now < last:
+            self.window_reasons.setdefault(start, set()).update(reasons or ["SIGNAL_NOT_READY"])
+        for key in [key for key in self.window_reasons if key < start or key == start and now >= last]:
+            if ("15m", key) in self.decisions:
+                self.window_reasons.pop(key, None)
+                continue
+            collected = sorted(self.window_reasons.pop(key))
+            record = {"strategy": self.strategy, "series": "15m", "periodStart": key,
+                      "windowClosedAt": now, "reasons": collected}
+            try:
+                with (self.state_dir / "decision_misses.jsonl").open("a", encoding="utf-8") as ledger:
+                    ledger.write(json.dumps(record, ensure_ascii=False, allow_nan=False) + "\n")
+                    ledger.flush()
+                    os.fsync(ledger.fileno())
+            except OSError:
+                pass  # diagnostics only; never blocks the trading loop
 
     def _record_decision(self, start, now, side, source):
         quote = source["hour_quote"]
@@ -1070,12 +1101,16 @@ class FutureBridge:
                 self.preparation_error = "DECISION_LEDGER_WRITE_FAILED"
             reasons = self._preparation_reasons(source, error, now)
             paper_only = False
+            track_reasons = reasons
             if reasons == ["AUTO_PREPARATION_DISABLED"]:
                 # Toggle off = paper mode: decisions and the paper shadow keep
                 # recording; only the preparation hand-off stays disabled.
-                if not self._preparation_reasons(source, error, now, ignore_disabled=True):
+                underlying = self._preparation_reasons(source, error, now, ignore_disabled=True)
+                track_reasons = underlying
+                if not underlying:
                     paper_only = True
                     reasons = []
+            self._track_decision_window(now, track_reasons)
             signal = self._current_signal(source, now, require_enabled=not paper_only, allow_flat=True) if not reasons else None
             if signal:
                 series = self._series_at(now)

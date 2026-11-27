@@ -91,6 +91,10 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         path = self.dir / "strategy_decisions.jsonl"
         return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
+    def misses(self):
+        path = self.dir / "decision_misses.jsonl"
+        return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
+
     def test_strategy_is_persisted_validated_and_reported(self):
         status = self.bridge.status()
         self.assertEqual(("btc15m_counter_1h", "15m"), (status["strategy"], status["series"]))
@@ -158,6 +162,36 @@ class FifteenMinuteBridgeTest(unittest.TestCase):
         self.assertEqual(["HOUR_QUOTE_UNAVAILABLE"], self.bridge.observe()["preparation"]["reasons"], "stale")
         self.assertEqual([], self.decisions())
         self.assertEqual({}, self.bridge.preparations)
+
+    def test_an_undecided_window_is_logged_once_with_its_blocking_reasons(self):
+        self.at(151, hour=False)
+        self.at(155, hour=False)
+        self.assertEqual([], self.decisions())
+        self.clock = S + 171
+        self.source = source15(S + 171, hour=False)
+        self.bridge.observe()
+        [miss] = self.misses()
+        self.assertEqual(("btc15m_counter_1h", "15m", S, ["HOUR_QUOTE_UNAVAILABLE"]),
+                         (miss["strategy"], miss["series"], miss["periodStart"], miss["reasons"]))
+        self.bridge.observe()
+        self.assertEqual(1, len(self.misses()), "one miss record per round")
+        self.assertEqual([], self.decisions(), "a miss never fabricates a strategy decision")
+
+    def test_a_decided_round_records_no_miss(self):
+        self.at(151)
+        self.assertEqual("PREPARE", self.decisions()[0]["decision"])
+        self.clock = S + 171
+        self.bridge.observe()
+        self.assertEqual([], self.misses())
+
+    def test_a_restart_during_an_undecided_window_back_fills_no_miss(self):
+        self.bridge = FutureBridge(self.dir, lambda: self.source, lambda: self.clock)
+        self.bridge.set_strategy("btc15m_counter_1h")
+        self.bridge.control(True)
+        self.clock = S + 171
+        self.source = source15(S + 171, hour=False)
+        self.bridge.observe()
+        self.assertEqual([], self.misses(), "only windows observed live are tracked")
 
     def test_a_high_volatility_round_is_skipped_for_good_even_against_the_1h_favorite(self):
         status = self.at(151, conditions=conditions15(9.5))
