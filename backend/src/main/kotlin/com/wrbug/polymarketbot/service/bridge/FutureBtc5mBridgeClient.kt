@@ -258,7 +258,7 @@ class FutureBtc5mBridgeClient(
             val expected = if (current > opening) "Up" else if (current < opening) "Down" else null
             check(side == expected) { "Future Bridge 信号方向和价格不一致" }
             if (signal.has("period_end")) check(integer(signal, "period_end") == signalStart + series.period) { "Future Bridge 信号结束时间无效" }
-            if (signal.has("price_source")) check(string(signal, "price_source") == "chainlink") { "Future Bridge 信号来源无效" }
+            if (signal.has("price_source")) check(string(signal, "price_source") in PRICE_SOURCES) { "Future Bridge 信号来源无效" }
             if (signal.has("open_price_source")) check(string(signal, "open_price_source") == series.openPriceSource) { "Future Bridge 开盘价来源无效" }
             if (signal.has("twap_lookback_seconds")) check(integer(signal, "twap_lookback_seconds") == 60L) { "Future Bridge TWAP时长无效" }
         }
@@ -432,7 +432,7 @@ class FutureBtc5mBridgeClient(
             preparationSamplesFresh(record, now) &&
             integer(signal, "period_start") == start && integer(signal, "period_end") == start + series.period &&
             now - number(signal, "price_observed_at") in 0.0..5.0 &&
-            string(signal, "price_source") == "chainlink" && string(signal, "open_price_source") == series.openPriceSource &&
+            string(signal, "price_source") in PRICE_SOURCES && string(signal, "open_price_source") == series.openPriceSource &&
             integer(signal, "twap_lookback_seconds") == 60L) { "Future 当前准备状态与新鲜的原信号不一致" }
         val preflight = objectValue(field(status, "preflight"))
         check(boolean(preflight, "browserConnected") && string(preflight, "navigation") == "CURRENT" &&
@@ -484,7 +484,7 @@ class FutureBtc5mBridgeClient(
         else check(string(intent, "selectionSource") == "HIGHER_BUTTON_PRICE" && higherButtonSide(intent) != null &&
             string(intent, "side") == higherButtonSide(intent) && number(intent, "quoteObservedAt") >= 0 &&
             preparationSamplesFresh(intent, created)) { "Future 准备方向或原按钮报价快照无效" }
-        check(string(intent, "priceSource") == "chainlink" && string(intent, "openPriceSource") == series.openPriceSource &&
+        check(string(intent, "priceSource") in PRICE_SOURCES && string(intent, "openPriceSource") == series.openPriceSource &&
             integer(intent, "twapLookbackSeconds") == 60L) { "Future 准备意图的价格来源无效" }
         val token = nullableString(intent, "claimToken")
         check(token == null || Regex("[0-9a-f]{32}").matches(token)) { "Future 准备意图的领取凭证无效" }
@@ -587,7 +587,7 @@ class FutureBtc5mBridgeClient(
                 serverTime >= window.first && serverTime < window.second && checked != null &&
                 checked >= window.first && checked < window.second &&
                 serverTime - number(signal, "price_observed_at") in 0.0..5.0 && nullableString(signal, "side") == signalSide &&
-                integer(signal, "period_end") == period + series.period && string(signal, "price_source") == "chainlink" &&
+                integer(signal, "period_end") == period + series.period && string(signal, "price_source") in PRICE_SOURCES &&
                 string(signal, "open_price_source") == series.openPriceSource && integer(signal, "twap_lookback_seconds") == 60L) { "Future 预检通过与实时信号不一致" }
         } else check(reasons.size() > 0) { "Future 预检阻断原因缺失" }
         val history = field(preflight, "lastPassed")
@@ -715,6 +715,9 @@ class FutureBtc5mBridgeClient(
 
     companion object {
         private const val OPEN_PRICE_SOURCE = "polymarket_crypto_price_fiveminute_twap60_openPrice"
+        // Live signals report binance_spot since the 2026-11-30 RTDS retirement; historical ledger
+        // records still carry chainlink, so both stay valid everywhere.
+        private val PRICE_SOURCES = setOf("chainlink", "binance_spot")
         private const val PAPER_REGIME_RULE = "G1 |trend60|>=15bp"
         private const val PAPER_REGIME_RULE_G2 = "G2 |trend60|<5bp or >=15bp"
 

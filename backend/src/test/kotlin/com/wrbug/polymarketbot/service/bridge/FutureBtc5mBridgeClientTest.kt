@@ -877,7 +877,7 @@ class FutureBtc5mBridgeClientTest {
         "schemaVersion" to 2, "id" to "future-btc5m-prepare:1791706200", "slug" to "btc-updown-5m-1791706200",
         "periodStart" to 1791706200, "periodEnd" to 1791706500, "side" to "Up", "amountUsd" to 1,
         "createdAt" to 1791706265.0, "expiresAt" to 1791706280.0, "priceObservedAt" to 1791706265.0,
-        "openPrice" to 82999.0, "currentPrice" to 83000.0, "priceSource" to "chainlink",
+        "openPrice" to 82999.0, "currentPrice" to 83000.0, "priceSource" to "binance_spot",
         "openPriceSource" to "polymarket_crypto_price_fiveminute_twap60_openPrice", "twapLookbackSeconds" to 60,
         "mode" to "PREPARE_ONLY", "noSubmission" to true, "operatorAuthorized" to true,
         "authorizationSource" to "USER_REQUEST", "claimToken" to null,
@@ -907,7 +907,7 @@ class FutureBtc5mBridgeClientTest {
 
     private fun freshSignal() = mapOf("slug" to "btc-updown-5m-1791706200", "side" to "Up", "period_start" to 1791706200,
         "period_end" to 1791706500, "price_observed_at" to 1791706265.0, "open_price" to 82999.0, "current_price" to 83000.0,
-        "price_source" to "chainlink", "open_price_source" to "polymarket_crypto_price_fiveminute_twap60_openPrice", "twap_lookback_seconds" to 60)
+        "price_source" to "binance_spot", "open_price_source" to "polymarket_crypto_price_fiveminute_twap60_openPrice", "twap_lookback_seconds" to 60)
 
     private fun preflight() = mapOf(
         "mode" to "READ_ONLY", "noSubmission" to true, "browserConnected" to true,
