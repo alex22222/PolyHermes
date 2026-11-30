@@ -25,7 +25,7 @@ const healthyStatus = (at = receipt) => {
       lastAttempt: null, reasons: ['AUTO_PREPARATION_DISABLED']},
     signal: {slug: `btc-updown-5m-${start}`, side: 'Up', period_start: start, period_end: start + 300,
       price_observed_at: second - 1, open_price: 82000, current_price: 82001,
-      price_source: 'chainlink', open_price_source: 'polymarket_crypto_price_fiveminute_twap60_openPrice',
+      price_source: 'binance_spot', open_price_source: 'polymarket_crypto_price_fiveminute_twap60_openPrice',
       twap_lookback_seconds: 60},
     preflight: {mode: 'READ_ONLY', noSubmission: true, browserConnected: true,
       checkedAt: second, receivedAt: second, pagePeriodStart: start, navigation: 'CURRENT',
@@ -601,7 +601,7 @@ test('a wall-clock rollback after receipt remains invalid', async () => {
 const preparationIntent = () => ({schemaVersion: 2, id: `future-btc5m-prepare:${start}`,
   slug: `btc-updown-5m-${start}`, periodStart: start, periodEnd: start + 300, side: 'Up', amountUsd: 1,
   createdAt: start + 65, expiresAt: start + 80, priceObservedAt: start + 65,
-  openPrice: 82000, currentPrice: 82001, priceSource: 'chainlink',
+  openPrice: 82000, currentPrice: 82001, priceSource: 'binance_spot',
   openPriceSource: 'polymarket_crypto_price_fiveminute_twap60_openPrice', twapLookbackSeconds: 60,
   mode: 'PREPARE_ONLY', noSubmission: true, operatorAuthorized: true,
   authorizationSource: 'USER_REQUEST', claimToken: null, upQuoteCents: 54, downQuoteCents: 46,
@@ -733,7 +733,7 @@ test('the page shows the confirmed strategy and switches it only through the bri
   assert.equal(select().props.value, 'btc15m_counter_1h');
   assert.equal(page.field('当前策略'), '15 分钟盘 · 反 1 小时方向（默认）');
   const rule = page.elements((node) => node.type === 'Alert' && /开启后会前往当前策略的市场/.test(node.props.description ?? ''))[0];
-  assert.match(rule.props.description, /波动不高于 4\.16 基点\/分钟（R1 高波动过滤）/, 'the 15m rule must state the R1 skip');
+  assert.match(rule.props.description, /波动不高于 8 基点\/分钟（R1 高波动过滤）/, 'the 15m rule must state the R1 skip');
   assert.equal(JSON.stringify(select().props.options.map((option) => option.value)),
     '["btc15m_counter_1h","btc15m_plus_4h","btc4h_high_confidence"]', '5 分钟策略不再出现在下拉框');
   select().props.onChange('btc15m_plus_4h');

@@ -98,7 +98,7 @@
         round.start !== start || record.slug !== `${SERIES[series].slug}${start}` || record.amountUsd !== 1 ||
         !quote(record.upQuoteCents) || !quote(record.downQuoteCents) || record.upQuoteCents === record.downQuoteCents ||
         record.side !== (record.upQuoteCents > record.downQuoteCents ? 'Up' : 'Down') ||
-        record.priceSource !== 'chainlink' || record.openPriceSource !== SERIES[series].openSource ||
+        record.priceSource !== 'binance_spot' || record.openPriceSource !== SERIES[series].openSource ||
         record.twapLookbackSeconds !== 60 || !Number.isFinite(record.openPrice) || record.openPrice <= 0 ||
         !Number.isFinite(record.currentPrice) || record.currentPrice <= 0 ||
         !Number.isFinite(record.createdAt) || record.createdAt < armedAt || record.createdAt < first ||

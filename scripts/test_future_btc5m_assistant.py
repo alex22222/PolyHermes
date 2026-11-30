@@ -1,6 +1,5 @@
 import asyncio
 import json
-import ssl
 import subprocess
 import sys
 import threading
@@ -15,8 +14,9 @@ from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from future_btc5m_assistant import (Assistant, CLOB_BOOKS, ChainlinkFeed, ClobMarketQuotes, GAMMA, GEOBLOCK,
-                                    MARKET_QUOTE_FIELDS, curl_json, iso, is_et_weekend, make_server, round_start)
+from future_btc5m_assistant import (Assistant, BINANCE_PRICE, CLOB_BOOKS, ClobMarketQuotes, GAMMA, GEOBLOCK,
+                                    MARKET_QUOTE_FIELDS, SpotPriceFeed, curl_json, iso, is_et_weekend,
+                                    make_server, round_start)
 import future_btc5m_assistant
 
 
@@ -257,93 +257,42 @@ class FutureBtc5mAssistantTest(unittest.IsolatedAsyncioTestCase):
         self.quote = {"price": 83001, "observed_at": self.clock, "received_at": self.clock}
         self.assertEqual("CURRENT", self.assistant.status()["feed_status"])
 
-    async def test_missing_proxy_dependency_is_exposed_without_changing_route(self):
-        feed = ChainlinkFeed()
-        with patch("future_btc5m_assistant.websockets.connect", side_effect=ImportError("python-socks")) as connect:
+    async def test_feed_polls_binance_ticker_and_stamps_arrival_as_observed(self):
+        feed = SpotPriceFeed()
+        calls = []
+
+        def read(url):
+            calls.append(url)
+            return {"symbol": "BTCUSDT", "price": "83001.00"}
+
+        with patch("future_btc5m_assistant.curl_json", read):
             with patch("future_btc5m_assistant.asyncio.sleep", side_effect=asyncio.CancelledError):
                 with self.assertRaises(asyncio.CancelledError):
                     await feed.run()
-        self.assertEqual("CHAINLINK_FEED_PROXY_DEPENDENCY_UNAVAILABLE", feed.error)
+        self.assertEqual([BINANCE_PRICE], calls)
+        self.assertEqual(83001.0, feed.quote["price"])
+        self.assertEqual(feed.quote["received_at"], feed.quote["observed_at"])
+        self.assertIsNone(feed.error)
+
+    async def test_feed_failure_clears_quote_and_exposes_only_the_safe_reason(self):
+        feed = SpotPriceFeed()
+        feed.quote = {"price": 83001, "observed_at": START, "received_at": START}
+        with patch("future_btc5m_assistant.curl_json",
+                   side_effect=RuntimeError("HTTP_SOURCE_TIMEOUT")):
+            await feed.run(single_attempt=True)
         self.assertIsNone(feed.quote)
-        self.assertNotIn("proxy", connect.call_args.kwargs)
+        self.assertEqual("HTTP_SOURCE_TIMEOUT", feed.error)
 
-    async def test_once_feed_failure_finishes_without_starting_another_handshake(self):
-        for error in [ImportError("python-socks"), TimeoutError("opening handshake")]:
-            feed = ChainlinkFeed()
-            with patch("future_btc5m_assistant.websockets.connect", side_effect=error) as connect:
-                await asyncio.wait_for(feed.run(single_attempt=True), timeout=0.2)
-            self.assertEqual(1, connect.call_count)
-            self.assertIsNone(feed.quote)
-            self.assertIsNotNone(feed.error)
-
-    async def test_feed_uses_verified_tls_and_compact_chainlink_filter(self):
-        sent = []
-
-        class Socket:
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *args):
-                return False
-
-            async def send(self, message):
-                sent.append(json.loads(message))
-
-            async def recv(self):
-                raise ConnectionResetError("disconnected")
-
-        with patch("future_btc5m_assistant.websockets.connect", return_value=Socket()) as connect:
-            await ChainlinkFeed().run(single_attempt=True)
-        context = connect.call_args.kwargs["ssl"]
-        self.assertEqual(ssl.CERT_REQUIRED, context.verify_mode)
-        self.assertTrue(context.check_hostname)
-        self.assertNotIn("proxy", connect.call_args.kwargs)
-        self.assertEqual({"action": "subscribe", "subscriptions": [{
-            "topic": "crypto_prices_chainlink", "type": "*",
-            "filters": '{"symbol":"btc/usd"}',
-        }]}, sent[0])
-
-    async def test_tls_and_handshake_timeout_have_distinct_reasons(self):
-        for error, reason in [
-            (ssl.SSLCertVerificationError("issuer missing"), "CHAINLINK_FEED_TLS_CERTIFICATE_VERIFY_FAILED"),
-            (TimeoutError("opening handshake"), "CHAINLINK_FEED_CONNECTION_TIMEOUT"),
-        ]:
-            with self.subTest(reason=reason):
-                feed = ChainlinkFeed()
-                with patch("future_btc5m_assistant.websockets.connect", side_effect=error):
+    async def test_feed_rejects_invalid_price_payloads_without_keeping_stale_quote(self):
+        feed = SpotPriceFeed()
+        feed.quote = {"price": 83001, "observed_at": START, "received_at": START}
+        for payload in [{"symbol": "BTCUSDT", "price": "0"}, {"symbol": "BTCUSDT"}, {},
+                        {"symbol": "BTCUSDT", "price": True}, {"symbol": "BTCUSDT", "price": "nan"}]:
+            with self.subTest(payload=payload):
+                with patch("future_btc5m_assistant.curl_json", return_value=payload):
                     await feed.run(single_attempt=True)
-                self.assertEqual(reason, feed.error)
                 self.assertIsNone(feed.quote)
-
-    async def test_socket_disconnect_clears_last_quote_before_reconnect_delay(self):
-        feed = ChainlinkFeed()
-
-        class Socket:
-            messages = 0
-
-            async def __aenter__(self):
-                return self
-
-            async def __aexit__(self, *args):
-                return False
-
-            async def send(self, message):
-                pass
-
-            async def recv(self):
-                self.messages += 1
-                if self.messages == 1:
-                    return json.dumps({"topic": "crypto_prices_chainlink", "payload": {
-                        "symbol": "btc/usd", "value": 83001, "timestamp": (START + 60) * 1000,
-                    }})
-                assert feed.quote is not None
-                raise ConnectionResetError("disconnected")
-
-        with patch("future_btc5m_assistant.websockets.connect", return_value=Socket()):
-            with patch("future_btc5m_assistant.time.time", return_value=START + 60):
-                await feed.run(single_attempt=True)
-        self.assertIsNone(feed.quote)
-        self.assertEqual("CHAINLINK_FEED_CONNECTION_UNAVAILABLE", feed.error)
+                self.assertEqual("BINANCE_PRICE_UNAVAILABLE", feed.error)
 
     async def test_round_is_rechecked_after_network_reads(self):
         async def slow_http(url):
@@ -430,7 +379,7 @@ class FutureBtc5mAssistantTest(unittest.IsolatedAsyncioTestCase):
                           "operation": "PREPARE_USD_BUY_AMOUNT", "source_url": None},
                          status["future_eligibility"])
         self.assertEqual("Up", status["signal"]["side"])
-        self.assertEqual("chainlink", status["signal"]["price_source"])
+        self.assertEqual("binance_spot", status["signal"]["price_source"])
 
     async def test_unknown_restricted_missing_or_wrong_future_evidence_rejects_draft(self):
         good = verified_future_eligibility()
@@ -463,7 +412,7 @@ class FutureBtc5mAssistantTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual("FUTURE_ELIGIBILITY_" + reason, status["reason"])
                 self.assertIsNone(status["draft"])
                 self.assertEqual("Up", status["signal"]["side"])
-                self.assertEqual("chainlink", status["signal"]["price_source"])
+                self.assertEqual("binance_spot", status["signal"]["price_source"])
 
     async def test_future_evidence_is_in_every_state_and_rechecked_before_draft_read(self):
         waiting = self.assistant.status()
@@ -599,61 +548,6 @@ class FutureBtc5mAssistantTest(unittest.IsolatedAsyncioTestCase):
             await asyncio.to_thread(server.shutdown)
             server.server_close()
             thread.join(timeout=2)
-
-
-class ChainlinkFeedTest(unittest.TestCase):
-    def test_empty_default_ca_store_loads_existing_system_bundle(self):
-        for ca_count in (0, 1):
-            with self.subTest(ca_count=ca_count):
-                context = Mock(spec=ssl.SSLContext)
-                context.cert_store_stats.return_value = {"x509_ca": ca_count}
-                with patch("future_btc5m_assistant.ssl.create_default_context", return_value=context):
-                    with patch("future_btc5m_assistant.Path.is_file", return_value=True):
-                        self.assertIs(context, future_btc5m_assistant.feed_ssl_context())
-                if ca_count == 0:
-                    context.load_verify_locations.assert_called_once_with(cafile="/etc/ssl/cert.pem")
-                else:
-                    context.load_verify_locations.assert_not_called()
-
-    def test_a_rejected_frame_cannot_clear_feed_diagnostic(self):
-        feed = ChainlinkFeed()
-        feed.error = "CHAINLINK_FEED_WAITING_FOR_PRICE"
-        self.assertFalse(feed.ingest({"topic": "crypto_prices", "type": "subscribe", "payload": {
-            "symbol": "btc/usd", "data": [{"value": 83001, "timestamp": (START + 60) * 1000}],
-        }}, START + 60))
-        self.assertEqual("CHAINLINK_FEED_WAITING_FOR_PRICE", feed.error)
-        self.assertTrue(feed.ingest({"topic": "crypto_prices_chainlink", "payload": {
-            "symbol": "btc/usd", "value": 83001, "timestamp": (START + 60) * 1000,
-        }}, START + 60))
-        self.assertIsNone(feed.error)
-
-    def test_feed_requires_exact_source_symbol_timestamp_and_positive_price(self):
-        for topic, payload in [
-            ("crypto_prices", {"symbol": "btcusdt", "value": 83001, "timestamp": (START + 60) * 1000}),
-            ("crypto_prices_chainlink", {"symbol": "eth/usd", "value": 83001, "timestamp": (START + 60) * 1000}),
-            ("crypto_prices_chainlink", {"symbol": "btc/usd", "value": 83001}),
-            ("crypto_prices_chainlink", {"symbol": "btc/usd", "value": 83001, "timestamp": (START + 61) * 1000}),
-            ("crypto_prices_chainlink", {"symbol": "btc/usd", "value": 0, "timestamp": (START + 60) * 1000}),
-        ]:
-            with self.subTest(topic=topic, payload=payload):
-                feed = ChainlinkFeed()
-                self.assertFalse(feed.ingest({"topic": topic, "payload": payload}, START + 60))
-                self.assertIsNone(feed.quote)
-
-    def test_feed_uses_latest_fresh_history_point_and_rejects_out_of_order_update(self):
-        feed = ChainlinkFeed()
-        message = {"topic": "crypto_prices_chainlink", "payload": {"symbol": "btc/usd", "data": [
-            {"value": 83001, "timestamp": (START + 60) * 1000},
-            {"value": 80000, "timestamp": (START + 54) * 1000},
-            {"value": 83000, "timestamp": (START + 59) * 1000},
-        ]}}
-        self.assertTrue(feed.ingest(json.dumps(message), START + 60))
-        self.assertEqual(83001, feed.quote["price"])
-        self.assertFalse(feed.ingest({"topic": "crypto_prices_chainlink", "payload": {
-            "symbol": "btc/usd", "value": 82999, "timestamp": (START + 59) * 1000,
-        }}, START + 60))
-        self.assertEqual(83001, feed.quote["price"])
-        self.assertFalse(feed.ingest("PONG", START + 60))
 
 
 class ClobMarketQuotesTest(unittest.TestCase):

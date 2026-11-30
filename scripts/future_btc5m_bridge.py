@@ -236,7 +236,7 @@ class FutureBridge:
                 or not finite_number(record["amountUsd"]) or record["amountUsd"] != 1
                 or not window[0] <= created < window[1]
                 or record["expiresAt"] != window[1] or not finite_number(updated) or updated < created
-                or record["priceSource"] != "chainlink" or record["openPriceSource"] != SERIES[series]["open_source"]
+                or record["priceSource"] not in ("chainlink", "binance_spot") or record["openPriceSource"] != SERIES[series]["open_source"]
                 or record["twapLookbackSeconds"] != 60 or not finite_number(record["priceObservedAt"])
                 or not 0 <= created - record["priceObservedAt"] <= 5
                 or not finite_number(record["openPrice"]) or record["openPrice"] <= 0
@@ -1072,7 +1072,7 @@ class FutureBridge:
                 or signal["period_start"] != start or signal.get("period_end") != start + SERIES[series]["period"]
                 or signal.get("id") != f"{series}:{start}" or signal.get("slug") != slug_for(start, series)
                 or "side" not in signal
-                or signal.get("series") != series or signal.get("price_source") != "chainlink"
+                or signal.get("series") != series or signal.get("price_source") != "binance_spot"
                 or signal.get("open_price_source") != SERIES[series]["open_source"] or signal.get("twap_lookback_seconds") != 60
                 or not finite_number(signal.get("price_observed_at"))
                 or signal["price_observed_at"] > now
@@ -1136,7 +1136,7 @@ class FutureBridge:
                         "quoteObservedAt": self.browser_received_at, "selectionSource": "HIGHER_BUTTON_PRICE",
                         "amountUsd": 1, "createdAt": now, "expiresAt": entry_bounds(start, series, now)[1],
                         "priceObservedAt": signal["price_observed_at"], "openPrice": signal["open_price"],
-                        "currentPrice": signal["current_price"], "priceSource": "chainlink",
+                        "currentPrice": signal["current_price"], "priceSource": "binance_spot",
                         "openPriceSource": SERIES[series]["open_source"],
                         "twapLookbackSeconds": 60, "mode": "PREPARE_ONLY", "noSubmission": True,
                         "operatorAuthorized": True, "authorizationSource": "USER_REQUEST", "claimToken": None,

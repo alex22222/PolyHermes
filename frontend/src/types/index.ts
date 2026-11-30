@@ -3219,7 +3219,7 @@ interface FutureBtc5mPreparationBase {
   priceObservedAt: number
   openPrice: number
   currentPrice: number
-  priceSource: 'chainlink'
+  priceSource: 'binance_spot'
   openPriceSource: 'polymarket_crypto_price_fiveminute_twap60_openPrice'
   twapLookbackSeconds: 60
   mode: 'PREPARE_ONLY'

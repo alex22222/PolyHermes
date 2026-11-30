@@ -406,7 +406,7 @@ const FutureBtc5mBridge: React.FC = () => {
         {statusError && <Alert type="error" showIcon message="Bridge 状态未知" description={statusError} />}
         {statusStale && <Alert type="error" showIcon message="运行状态已过期，请刷新核对" description="当前状态时间已失效，开关与准备情况未知；仍可点击关闭自动准备票据。" />}
         {runtime && !runtime.executorReady && <Alert type="info" showIcon message="执行方式：浏览器扩展自动点击买入"
-          description={`开启后会前往当前策略的市场。${currentStrategy ? strategyText[currentStrategy].rule : ''}报价缺失或相同则等待。Chainlink 价格仅作参考。票据准备好后，浏览器扩展会自动点击一次 Future 买入（每轮最多一次）；实际成交以 Future 订单为准。`} />}
+          description={`开启后会前往当前策略的市场。${currentStrategy ? strategyText[currentStrategy].rule : ''}报价缺失或相同则等待。Binance 现货价格仅作参考。票据准备好后，浏览器扩展会自动点击一次 Future 买入（每轮最多一次）；实际成交以 Future 订单为准。`} />}
         <Descriptions size="small" column={isMobile ? 1 : 3}>
           <Descriptions.Item label="当前策略">{currentStrategy ? strategyText[currentStrategy].label : '未知'}</Descriptions.Item>
           {runtime?.fourHour && <Descriptions.Item label="周末 4 小时判断" span={isMobile ? 1 : 3}>{fourHourText(runtime.fourHour)}</Descriptions.Item>}
@@ -419,7 +419,7 @@ const FutureBtc5mBridge: React.FC = () => {
           <Descriptions.Item label="服务器更新时间">{formatTime(runtime?.serverTime)}</Descriptions.Item>
           <Descriptions.Item label="下单阻断原因" span={isMobile ? 1 : 3}>{orderBlockText}</Descriptions.Item>
         </Descriptions>
-        {runtime?.signal && <Descriptions title="Chainlink 参考采样（不用于选择准备方向）" size="small" column={isMobile ? 1 : 3}>
+        {runtime?.signal && <Descriptions title="Binance 现货参考采样（不用于选择准备方向）" size="small" column={isMobile ? 1 : 3}>
           <Descriptions.Item label="市场" span={isMobile ? 1 : 3}>{marketLink(runtime.signal.slug)}</Descriptions.Item>
           <Descriptions.Item label="观察方向">{referenceFresh ? runtime.signal.side || '平价' : '采样已过期'}</Descriptions.Item>
           <Descriptions.Item label="开盘参考价">{formatValue(runtime.signal.open_price, '$')}</Descriptions.Item>

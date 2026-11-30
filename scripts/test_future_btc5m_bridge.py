@@ -29,7 +29,7 @@ def source(at=START + 60):
             "period_start": START, "period_end": START + 300, "side": "Up",
             "open_price": 83000, "current_price": 83001,
             "open_price_source": "polymarket_crypto_price_fiveminute_twap60_openPrice",
-            "twap_lookback_seconds": 60, "price_source": "chainlink", "price_observed_at": at,
+            "twap_lookback_seconds": 60, "price_source": "binance_spot", "price_observed_at": at,
         },
     }
 

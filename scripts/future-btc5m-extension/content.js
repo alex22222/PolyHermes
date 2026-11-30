@@ -98,7 +98,7 @@
         draft.period_end !== draft.period_start + 300 || draft.amount_usd !== 1 ||
         !['Up', 'Down'].includes(draft.side) || draft.trade_ready !== true ||
         draft.manual_submit_required !== true || draft.platform_amount_validation_required !== true ||
-        draft.price_source !== 'chainlink' ||
+        draft.price_source !== 'binance_spot' ||
         draft.open_price_source !== 'polymarket_crypto_price_fiveminute_twap60_openPrice' ||
         draft.twap_lookback_seconds !== 60 || !draft.token_id || !draft.condition_id) return null;
     if (!Number.isFinite(draft.created_at) || !Number.isFinite(draft.price_observed_at) ||
@@ -208,7 +208,7 @@
     if (!seriesOf(signal.series) || !Number.isInteger(signal.period_start) || signal.series !== series ||
         signal.period_start % SERIES[series].period !== 0 ||
         signal.slug !== `${SERIES[series].slug}${signal.period_start}` ||
-        signal.period_end !== signal.period_start + SERIES[series].period || signal.price_source !== 'chainlink' ||
+        signal.period_end !== signal.period_start + SERIES[series].period || signal.price_source !== 'binance_spot' ||
         !['Up', 'Down', null].includes(signal.side)) {
       view.text += ' · 信号元数据无效';
       return view;
@@ -229,7 +229,7 @@
       signal.side ? ` · 本轮采样方向：${signal.side === 'Up' ? '涨 Up' : '跌 Down'}` : ' · 本轮采样价格持平';
     view.text += `\n采样轮次：${signal.slug}`;
     if (Number.isFinite(signal.price_observed_at)) view.text += `\n采样时间：${new Date(signal.price_observed_at * 1000).toISOString()}`;
-    if (Number.isFinite(signal.current_price) && signal.current_price > 0) view.text += `\nChainlink 采样价 $${signal.current_price}`;
+    if (Number.isFinite(signal.current_price) && signal.current_price > 0) view.text += `\nBinance 现货采样价 $${signal.current_price}`;
     if (Number.isFinite(signal.open_price) && signal.open_price > 0) {
       view.text += `\n${verifiedOpening ? 'Polymarket 60秒 TWAP 开盘参考价' : '开盘参考价未核实'} $${signal.open_price}`;
     }
@@ -626,7 +626,7 @@
     if (!Number.isSafeInteger(intent.periodStart) || intent.periodStart !== start || round.start !== start ||
         intent.slug !== `${SERIES[series].slug}${start}` ||
         intent.periodEnd !== start + SERIES[series].period || intent.amountUsd !== 1 || !['Up', 'Down'].includes(intent.side) ||
-        intent.priceSource !== 'chainlink' ||
+        intent.priceSource !== 'binance_spot' ||
         intent.openPriceSource !== SERIES[series].openSource ||
         intent.twapLookbackSeconds !== 60 || !Number.isFinite(intent.openPrice) || intent.openPrice <= 0 ||
         !Number.isFinite(intent.currentPrice) || intent.currentPrice <= 0 ||

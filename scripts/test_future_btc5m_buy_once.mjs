@@ -22,7 +22,7 @@ const ready = (at = now, side = 'Down', round = start) => {
   const record = {schemaVersion: 2, id: `future-btc5m-prepare:${round}`, slug: `btc-updown-5m-${round}`,
     periodStart: round, periodEnd: round + 300, side, amountUsd: 1, createdAt: at,
     expiresAt: round + 80, priceObservedAt: at, openPrice: 82000, currentPrice: 82001,
-    priceSource: 'chainlink', openPriceSource: 'polymarket_crypto_price_fiveminute_twap60_openPrice',
+    priceSource: 'binance_spot', openPriceSource: 'polymarket_crypto_price_fiveminute_twap60_openPrice',
     twapLookbackSeconds: 60, mode: 'PREPARE_ONLY', noSubmission: true, operatorAuthorized: true,
     authorizationSource: 'USER_REQUEST', claimToken: 'a'.repeat(32),
     upQuoteCents: side === 'Down' ? 12 : 88, downQuoteCents: side === 'Down' ? 88 : 12,
@@ -32,7 +32,7 @@ const ready = (at = now, side = 'Down', round = start) => {
   return {bridgeId: 'future-btc5m', online: true, serverTime: at, periodStart: round, feedStatus: 'CURRENT',
     requestedEnabled: true, effectiveEnabled: false, executorReady: false, amountUsd: 1, series: '5m', mode: 'BLOCKED',
     signal: {slug: record.slug, period_start: round, period_end: round + 300, side: 'Up',
-      price_observed_at: at, open_price: 82000, current_price: 82001, price_source: 'chainlink',
+      price_observed_at: at, open_price: 82000, current_price: 82001, price_source: 'binance_spot',
       open_price_source: record.openPriceSource, twap_lookback_seconds: 60},
     preparation: {mode: 'PREPARE_ONLY', noSubmission: true, operatorAuthorized: true,
       authorizationSource: 'USER_REQUEST', enabled: true, state: 'READY', intent: null, lastAttempt: record, reasons: []}};

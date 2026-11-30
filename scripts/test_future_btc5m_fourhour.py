@@ -37,7 +37,7 @@ def signal4(at, start=S4, current=80600):
     return {"id": f"4h:{start}", "slug": f"btc-updown-4h-{start}", "series": "4h", "period_start": start,
             "period_end": start + 14400, "side": "Up" if current > 80000 else "Down", "open_price": 80000,
             "current_price": current, "open_price_source": "polymarket_crypto_price_fourhour_twap60_openPrice",
-            "twap_lookback_seconds": 60, "price_source": "chainlink", "price_observed_at": at}
+            "twap_lookback_seconds": 60, "price_source": "binance_spot", "price_observed_at": at}
 
 
 def source(at, series="15m", start=S4, four=True, p_up=0.99, up=90, down=11, checkpoint=T5):
@@ -294,7 +294,7 @@ class CombinedBridgeTest(unittest.TestCase):
                        "signal": {"id": f"15m:{S4 + 900}", "slug": f"btc-updown-15m-{S4 + 900}", "series": "15m",
                                   "period_start": S4 + 900, "period_end": S4 + 1800, "side": "Up", "open_price": 83000,
                                   "current_price": 83001, "open_price_source": "polymarket_crypto_price_fifteen_twap60_openPrice",
-                                  "twap_lookback_seconds": 60, "price_source": "chainlink", "price_observed_at": self.clock}}
+                                  "twap_lookback_seconds": 60, "price_source": "binance_spot", "price_observed_at": self.clock}}
         self.bridge.report_preflight({"schemaVersion": 2, "marketUrl": f"https://future.news/zh/event/btc-updown-15m-{S4 + 900}",
                                       "pagePeriodStart": S4 + 900, "checkedAt": self.clock, "navigation": "CURRENT",
                                       "ticketStatus": "PASS", "amountUsd": None, "selectedSide": "Down",

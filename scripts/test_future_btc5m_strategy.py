@@ -22,7 +22,7 @@ def signal15(at, current=83001):
     return {"id": f"15m:{S}", "slug": f"btc-updown-15m-{S}", "series": "15m", "period_start": S,
             "period_end": S + 900, "side": "Up" if current > 83000 else "Down", "open_price": 83000,
             "current_price": current, "open_price_source": "polymarket_crypto_price_fifteen_twap60_openPrice",
-            "twap_lookback_seconds": 60, "price_source": "chainlink", "price_observed_at": at}
+            "twap_lookback_seconds": 60, "price_source": "binance_spot", "price_observed_at": at}
 
 
 def hour_quote(at, up=40, down=61, start=S):

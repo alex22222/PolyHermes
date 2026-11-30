@@ -260,7 +260,7 @@ class FuturePreparationTest(unittest.TestCase):
         self.assertEqual(1, intent["amountUsd"])
         self.assertEqual("Up", intent["side"])
         self.assertEqual(START + 80, intent["expiresAt"])
-        self.assertEqual("chainlink", intent["priceSource"])
+        self.assertEqual("binance_spot", intent["priceSource"])
         self.assertEqual(60, intent["twapLookbackSeconds"])
         self.assertIsNone(intent["claimToken"])
         self.assertEqual("UNKNOWN", self.source["future_eligibility"]["status"])

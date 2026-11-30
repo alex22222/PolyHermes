@@ -11,7 +11,6 @@ import json
 import math
 import os
 import re
-import ssl
 import subprocess
 import threading
 import time
@@ -22,7 +21,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-import websockets
 from future_btc5m_bridge import FutureBridge, PreparationConflict, strict_json_object
 from future_btc5m_conditions import FIRST_FETCH_OFFSET, kline_url as condition_kline_url, round_conditions
 from future_btc5m_paper_regime import resolve as resolve_paper
@@ -36,7 +34,7 @@ STATE_DIR = Path(__file__).resolve().parents[1] / "reports/future-btc5m-assistan
 GAMMA = "https://gamma-api.polymarket.com/events"
 CRYPTO_PRICE = "https://polymarket.com/api/crypto/crypto-price"
 GEOBLOCK = "https://polymarket.com/api/geoblock"
-RTDS = "wss://ws-live-data.polymarket.com"
+BINANCE_PRICE = "https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT"
 CLOB_BOOKS = "https://clob.polymarket.com/books"
 # Read or change whether rounds outside the US-Eastern weekend are traded (extension panel).
 SCHEDULE_PATH = "/bridge/preparation/schedule"
@@ -260,97 +258,39 @@ def validate_quote(quote, now):
     return price, observed
 
 
-def feed_ssl_context():
-    context = ssl.create_default_context()
-    # Framework Python on macOS may have no installed OpenSSL CA bundle.
-    # Add the existing system roots; retain hostname and certificate validation.
-    if context.cert_store_stats()["x509_ca"] == 0 and Path("/etc/ssl/cert.pem").is_file():
-        context.load_verify_locations(cafile="/etc/ssl/cert.pem")
-    return context
+class SpotPriceFeed:
+    """Live BTC/USD spot price polled from Binance's public ticker, about once a second.
 
+    The legacy Polymarket RTDS Chainlink websocket was retired on 2026-11-30 (its price
+    topics moved to credential-gated PolyBolt). The markets still settle on the Chainlink
+    TWAP open; only this live current-price moved to Binance, the same source the R1/G2
+    conditions already use. A successful REST read is its own freshness proof, so the read's
+    completion time is both observed_at and received_at."""
 
-class ChainlinkFeed:
     def __init__(self):
         self.quote = None
-        self.error = "CHAINLINK_FEED_NOT_CONNECTED"
+        self.error = "BINANCE_PRICE_NOT_CONNECTED"
 
-    def ingest(self, message, received_at):
-        """Accept only timestamped Chainlink btc/usd payloads, never a proxy price."""
-        try:
-            message = json.loads(message) if isinstance(message, (str, bytes)) else message
-            payload = message.get("payload") or {}
-            if message.get("topic") != "crypto_prices_chainlink" or payload.get("symbol") != "btc/usd":
-                return False
-            points = [payload] if "value" in payload else payload.get("data", [])
-            candidates = []
-            for point in points:
-                try:
-                    price = positive_number(point["value"])
-                    timestamp = float(point["timestamp"]) / 1000
-                    # Live delivery over the websocket is itself the freshness proof; the payload
-                    # timestamp only orders quotes. Tolerate a skewed local clock putting the stamp
-                    # slightly in the future, but never claim the price is newer than its arrival.
-                    if math.isfinite(timestamp) and -120 <= received_at - timestamp <= 5:
-                        observed = min(timestamp, received_at)
-                        candidates.append({"price": price, "observed_at": observed, "received_at": received_at})
-                except (KeyError, TypeError, ValueError):
-                    continue
-            if not candidates:
-                return False
-            newest = max(candidates, key=lambda quote: quote["observed_at"])
-            if self.quote and newest["observed_at"] < self.quote["observed_at"]:
-                return False
-            self.quote = newest
-            self.error = None
-            return True
-        except (AttributeError, TypeError, ValueError):
-            return False
+    def _read(self):
+        data = curl_json(BINANCE_PRICE)
+        price = positive_number(data["price"])
+        received = time.time()
+        return {"price": price, "observed_at": received, "received_at": received}
 
     async def run(self, single_attempt=False):
-        # This is the documented strategy's legacy feed. If it no longer emits
-        # this exact source, the assistant remains unavailable; no source switch.
         while True:
-            self.quote = None
             try:
-                async with websockets.connect(RTDS, ssl=feed_ssl_context(), open_timeout=5 if single_attempt else 8, close_timeout=2, ping_interval=None) as socket:
-                    await socket.send(json.dumps({"action": "subscribe", "subscriptions": [{
-                        "topic": "crypto_prices_chainlink", "type": "*",
-                        # This legacy endpoint currently requires compact filter JSON.
-                        "filters": json.dumps({"symbol": "btc/usd"}, separators=(",", ":")),
-                    }]}))
-                    self.error = "CHAINLINK_FEED_WAITING_FOR_PRICE"
-
-                    async def keep_alive():
-                        while True:
-                            await asyncio.sleep(5)
-                            await socket.send("PING")
-
-                    ping = asyncio.create_task(keep_alive())
-                    try:
-                        while True:
-                            raw = await asyncio.wait_for(socket.recv(), timeout=30)
-                            self.ingest(raw, time.time())
-                    finally:
-                        self.quote = None
-                        ping.cancel()
-                        await asyncio.gather(ping, return_exceptions=True)
-            except ImportError:
+                self.quote = await asyncio.to_thread(self._read)
+                self.error = None
+                delay = 1
+            except Exception as error:
                 self.quote = None
-                self.error = "CHAINLINK_FEED_PROXY_DEPENDENCY_UNAVAILABLE"
+                self.error = (str(error) if str(error) in MARKET_QUOTE_ERRORS
+                              else "BINANCE_PRICE_UNAVAILABLE")
                 if single_attempt:
                     return
-                await asyncio.sleep(2)
-            except (OSError, TimeoutError, websockets.WebSocketException) as error:
-                self.quote = None
-                if isinstance(error, ssl.SSLCertVerificationError):
-                    self.error = "CHAINLINK_FEED_TLS_CERTIFICATE_VERIFY_FAILED"
-                elif isinstance(error, TimeoutError):
-                    self.error = "CHAINLINK_FEED_CONNECTION_TIMEOUT"
-                else:
-                    self.error = "CHAINLINK_FEED_CONNECTION_UNAVAILABLE"
-                if single_attempt:
-                    return
-                await asyncio.sleep(2)
+                delay = 2
+            await asyncio.sleep(delay)
 
 
 def book_number(value):
@@ -828,7 +768,7 @@ class Assistant:
                 "open_price": opening_price, "current_price": current_price,
                 "open_price_source": SERIES[series]["open_source"],
                 "twap_lookback_seconds": 60,
-                "price_source": "chainlink", "price_observed_at": observed,
+                "price_source": "binance_spot", "price_observed_at": observed,
             }
             with self.lock:
                 eligibility = future_eligibility()
@@ -1035,7 +975,7 @@ def make_server(assistant, address=LOCAL_ADDRESS, bridge=None, market_quote=None
 
 
 async def run(args):
-    feed = ChainlinkFeed()
+    feed = SpotPriceFeed()
     assistant = Assistant(args.state_dir, lambda: feed.quote, observe_only=args.once)
 
     feed_task = None
@@ -1044,7 +984,7 @@ async def run(args):
     else:
         # The quote goes stale after 5 s, but the main loop runs slow synchronous
         # reads (e.g. resolve_paper) that can block it for longer. Give the feed
-        # its own event loop so those reads can never starve the websocket.
+        # its own event loop so those reads can never starve the price poll.
         def feed_main():
             while True:
                 try:

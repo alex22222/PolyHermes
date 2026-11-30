@@ -13,7 +13,7 @@ const now = start + 65;
 const draft = {
   slug: `btc-updown-5m-${start}`, series: '5m', period_start: start, period_end: start + 300,
   side: 'Up', token_id: 'up-token', condition_id: 'condition', amount_usd: 1,
-  price_source: 'chainlink', price_observed_at: start + 60, created_at: start + 60,
+  price_source: 'binance_spot', price_observed_at: start + 60, created_at: start + 60,
   open_price_source: 'polymarket_crypto_price_fiveminute_twap60_openPrice', twap_lookback_seconds: 60,
   expires_at: start + 80, trade_ready: true, manual_submit_required: true,
   platform_amount_validation_required: true,
@@ -694,7 +694,7 @@ test('observation identifies the matching round, sampling time and price sources
   const view = observationView(observing, marketUrl, now);
   assert.match(view.text, /本轮采样方向：涨 Up/);
   assert.match(view.text, new RegExp(new Date(signal.price_observed_at * 1000).toISOString()));
-  assert.match(view.text, /Chainlink 采样价 \$82981\.98/);
+  assert.match(view.text, /Binance 现货采样价 \$82981.98/);
   assert.match(view.text, /Polymarket 60秒 TWAP 开盘参考价 \$82980\.01/);
   assert.equal(view.marketUrl, marketUrl);
 });
@@ -1157,7 +1157,7 @@ const preparationIntent = {schemaVersion: 2, id: `future-btc5m-prepare:${start}`
   slug: draft.slug, periodStart: start, periodEnd: start + 300, side: 'Down', amountUsd: 1,
   createdAt: now, expiresAt: start + 80, priceObservedAt: now, openPrice: 82980.01, currentPrice: 82981,
   upQuoteCents: 12, downQuoteCents: 88, quoteObservedAt: now, selectionSource: 'HIGHER_BUTTON_PRICE',
-  priceSource: 'chainlink', openPriceSource: 'polymarket_crypto_price_fiveminute_twap60_openPrice',
+  priceSource: 'binance_spot', openPriceSource: 'polymarket_crypto_price_fiveminute_twap60_openPrice',
   twapLookbackSeconds: 60, mode: 'PREPARE_ONLY', noSubmission: true, operatorAuthorized: true,
   authorizationSource: 'USER_REQUEST', claimToken: null};
 const preparation = {bridgeId: 'future-btc5m', serverTime: now,

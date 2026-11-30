@@ -32,7 +32,7 @@ export const referenceIsFresh = (runtime: FutureBtc5mBridgeStatus | null, receiv
   const expected = signal.current_price > signal.open_price ? 'Up' : signal.current_price < signal.open_price ? 'Down' : null
   return Number.isSafeInteger(signal.period_start) && signal.period_start >= 0 && signal.period_start % series.period === 0 &&
     runtime.periodStart === start && signal.period_start === start && signal.period_end === start + series.period &&
-    signal.slug === `${series.slug}${start}` && signal.price_source === 'chainlink' &&
+    signal.slug === `${series.slug}${start}` && signal.price_source === 'binance_spot' &&
     signal.open_price_source === series.openSource && signal.twap_lookback_seconds === 60 &&
     Number.isFinite(signal.open_price) && signal.open_price > 0 && Number.isFinite(signal.current_price) && signal.current_price > 0 &&
     signal.side === expected && window !== null && serverNow >= window[0] && serverNow < window[1] &&
