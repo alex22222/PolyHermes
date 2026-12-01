@@ -842,7 +842,7 @@
       series === '15m' ?
       `${heading}。开启自动票据后，每轮第 ${first}–${last} 秒读取 15 分钟盘按钮数字较大的一方；只有它与同一时刻 1 小时盘的热门方向相反，且 BTC 过去 60 分钟波动不高于 4.16 基点/分钟（R1 高波动过滤）时，才填入 $1，准备好后自动点击一次 Future 买入；方向相同或波动过高则本轮跳过。` :
       `${heading}。开启自动票据后，仅在每轮第 ${first}–${last} 秒、行情有效时选择按钮数字较大的一方并填入 $1，准备好后自动点击一次 Future 买入。`;
-    return rule + '每轮准备前自动切回市价单并核对。自动买入仅在热门方向 ≥60¢、页面与 Polymarket 盘口价差不超过 3¢，且两者均在准备价 ±5¢ 内、最高不超过 97¢ 时进行，否则本轮不点击。$1 为订单本金，费用以平台为准。';
+    return rule + '每轮准备前自动切回市价单并核对。自动买入仅在热门方向 65–75¢、页面与 Polymarket 盘口价差不超过 3¢，且两者均在准备价 ±5¢ 内时进行，否则本轮不点击。$1 为订单本金，费用以平台为准。';
   };
   note.style.whiteSpace = 'pre-line';
   note.textContent = '当前策略：未核实，等待本地助手报告。';
@@ -919,8 +919,8 @@
     MARKET_QUOTE_STALE: '盘口源采样超过 2 秒', MARKET_QUOTE_EMPTY: '盘口缺少可成交 $1 的报价'};
 
   const outcomeReasons = {
-    PRICE_BELOW_MIN: ['价格风控', '价格低于 60¢ 或准备价 −5¢'],
-    PRICE_ABOVE_MAX: ['价格风控', '价格高于 97¢ 或准备价 +5¢'],
+    PRICE_BELOW_MIN: ['价格风控', '价格低于 65¢ 或准备价 −5¢'],
+    PRICE_ABOVE_MAX: ['价格风控', '价格高于 75¢ 或准备价 +5¢'],
     MARKET_QUOTE_MISMATCH: ['价格风控', '页面与盘口价差超过 3¢，或热门方向不一致'],
     MARKET_QUOTE_UNAVAILABLE: ['行情异常', '无法取得有效的 Polymarket 盘口'],
     WAITING_CURRENT_SIGNAL: ['行情异常', '本轮有效行情尚未就绪'],
@@ -1123,10 +1123,10 @@
       READY_CHANGED: '准备记录已改变', STORAGE_FAILED: '本地点击记录不可用', FINAL_CHECK_FAILED: '最终核对失败',
       ALREADY_CONSUMED: '本轮已记录买入尝试，不再点击', WEB_LOCKS_REQUIRED: '浏览器缺少 Web Locks',
       UPDATED_EXTENSION_CONTEXT_REQUIRED: '请重新加载扩展',
-      PRICE_BELOW_MIN: '价格低于 60¢ 或准备价 −5¢，本轮跳过', MARKET_QUOTE_UNAVAILABLE: '读不到 Polymarket 盘口，未点击',
-      MARKET_QUOTE_MISMATCH: '页面按钮与 Polymarket 盘口不一致，未点击', PRICE_ABOVE_MAX: '价格高于准备价 +5¢ 或 97¢，未点击'};
+      PRICE_BELOW_MIN: '价格低于 65¢ 或准备价 −5¢，本轮跳过', MARKET_QUOTE_UNAVAILABLE: '读不到 Polymarket 盘口，未点击',
+      MARKET_QUOTE_MISMATCH: '页面按钮与 Polymarket 盘口不一致，未点击', PRICE_ABOVE_MAX: '价格高于准备价 +5¢ 或 75¢，未点击'};
     const states = {OFF: '跟随“自动准备票据”开关，当前关闭，不会点击',
-      WATCHING: '已开启，新票据准备好后点击一次买入（每轮最多一次；热门价 ≥60¢ 且与 Polymarket 盘口一致才买）',
+      WATCHING: '已开启，新票据准备好后点击一次买入（每轮最多一次；热门价 65–75¢ 且与 Polymarket 盘口一致才买）',
       PAUSED: '等待有效准备状态后重新监控，暂不点击',
       BLOCKED: `无法启动（${reasons[view.reason] || view.reason}），不会点击`};
     let report = `自动买入：${states[view.state]}`;

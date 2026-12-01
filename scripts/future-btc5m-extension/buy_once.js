@@ -17,13 +17,14 @@
     Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
   const quote = (value) => Number.isFinite(value) && value >= 0 && value <= 100 && Number(value.toFixed(2)) === value;
   const fresh = (at, now) => Number.isFinite(at) && now >= at && now - at <= 5;
-  // Price gates before the automatic Buy: the favorite must be worth at least 60¢, the page
-  // button must agree with an independent Polymarket CLOB book, and both must stay within
-  // 5¢ above or below the price the READY round was prepared at.
-  const MIN_FAVORITE_CENTS = 60;
+  // Price gates before the automatic Buy: the favorite must be worth 65–75¢. Live trading data
+  // (60 fills, Nov 25 – Dec 1) shows 60–65¢ loses (47% WR vs 62% needed) and ≥75¢ loses (73% WR
+  // vs 81% needed); only the 65–75¢ band is net positive. The page button must agree with an
+  // independent Polymarket CLOB book, and both must stay within 5¢ of the prepared price.
+  const MIN_FAVORITE_CENTS = 65;
   const MAX_READY_CHANGE_CENTS = 5;
-  // Absolute ceiling: near 100¢ the payout cannot cover the price plus fees.
-  const MAX_PRICE_CENTS = 97;
+  // Ceiling at 75¢: above it the required win rate outruns the observed one.
+  const MAX_PRICE_CENTS = 75;
   const MAX_MARKET_GAP_CENTS = 3;
   const MARKET_QUOTE_MAX_AGE_SECONDS = 2;
   const MARKET_FIELDS = ['schemaVersion', 'source', 'periodStart', 'slug', 'upAskCents', 'downAskCents',
